@@ -17,7 +17,7 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.Rectangle;
 import ru.mipt.bit.platformer.util.TileMovement;
 
-import static com.badlogic.gdx.Input.Keys.*;
+// import static com.badlogic.gdx.Input.Keys.*;
 import static com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT;
 import static com.badlogic.gdx.math.MathUtils.isEqual;
 import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
@@ -42,11 +42,12 @@ public class GameDesktopLauncher implements ApplicationListener {
     private GameField gameField;
     private GridPoint2 playerDestinationCoordinates;
     private float playerMovementProgress = 1f;
-
+    private InputHandler inputHandler;
 
     @Override
     public void create() {
         batch = new SpriteBatch();
+        inputHandler = new InputHandler();
 
         // load level tiles
         level = new TmxMapLoader().load("level.tmx");
@@ -54,11 +55,18 @@ public class GameDesktopLauncher implements ApplicationListener {
         TiledMapTileLayer groundLayer = getSingleLayer(level);
         tileMovement = new TileMovement(groundLayer, Interpolation.smooth);
 
-        tank = new Tank(new GridPoint2(1, 1), Direction.RIGHT, "images/tank_blue.png");
-        obstacle = new Obstacle(new GridPoint2(1, 3), "images/greenTree.png");
+        TankModel tankModel = new TankModel(new GridPoint2(1, 1), Direction.RIGHT);
+        TankView tankView = new TankView("images/tank_blue.png");
+        tank = new Tank(tankModel, tankView);
+
+        ObstacleModel obstacleModel = new ObstacleModel(new GridPoint2(1, 3));
+        ObstacleView obstacleView = new ObstacleView("images/greenTree.png");
+        obstacle = new Obstacle(obstacleModel, obstacleView);
+
         gameField = new GameField(groundLayer, tileMovement);
         playerDestinationCoordinates = new GridPoint2(1, 1);
     }
+
 
     @Override
     public void render() {
@@ -69,22 +77,11 @@ public class GameDesktopLauncher implements ApplicationListener {
         // get time passed since the last render
         float deltaTime = Gdx.graphics.getDeltaTime();
 
-        Map<Integer, Direction> keyToDirection = Map.of(
-            Keys.W, Direction.UP, Keys.UP, Direction.UP,
-            Keys.S, Direction.DOWN, Keys.DOWN, Direction.DOWN,
-            Keys.A, Direction.LEFT, Keys.LEFT, Direction.LEFT,
-            Keys.D, Direction.RIGHT, Keys.RIGHT, Direction.RIGHT
-        );
-
-        for (var entry : keyToDirection.entrySet()) {
-            if (Gdx.input.isKeyPressed(entry.getKey()) && isEqual(playerMovementProgress, 1f)) {
-                Direction dir = entry.getValue();
-                if (gameField.canMove(tank.getPosition(), dir, List.of(obstacle))) {
-                    tank.rotate(dir);
-                    playerDestinationCoordinates.set(dir.applyTo(tank.getPosition()));
-                    playerMovementProgress = 0f;
-                }
-            }
+        Direction newDirection = inputHandler.processMovementInput(playerMovementProgress);
+        if (newDirection != null && gameField.canMove(tank.getPosition(), newDirection, List.of(obstacle))) {
+            tank.rotate(newDirection);
+            playerDestinationCoordinates.set(newDirection.applyTo(tank.getPosition()));
+            playerMovementProgress = 0f;
         }
 
         // calculate interpolated player screen coordinates
@@ -102,7 +99,7 @@ public class GameDesktopLauncher implements ApplicationListener {
         // start recording all drawing commands
         batch.begin();
 
-        tank.render(batch, getSingleLayer(level));
+        tank.render(batch, getSingleLayer(level), tileMovement, playerDestinationCoordinates, playerMovementProgress);
         obstacle.render(batch, getSingleLayer(level));
 
         // submit all drawing requests

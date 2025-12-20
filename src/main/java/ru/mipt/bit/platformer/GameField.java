@@ -18,12 +18,15 @@ public class GameField {
 
     public boolean canMove(GridPoint2 from, Direction direction, List<Obstacle> obstacles) {
         GridPoint2 to = direction.applyTo(from);
+        if (to.x < 0 || to.x >= tileLayer.getWidth() || to.y < 0 || to.y >= tileLayer.getHeight()) {
+            return false;
+        }
         for (Obstacle obstacle : obstacles) {
             if (obstacle.getPosition().equals(to)) {
                 return false;
             }
         }
-        // Можно добавить проверку границ поля, если нужно
+        
         return true;
     }
 
