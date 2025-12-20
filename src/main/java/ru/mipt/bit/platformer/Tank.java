@@ -1,6 +1,5 @@
 package ru.mipt.bit.platformer;
 
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.GridPoint2;
@@ -9,38 +8,39 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 
 import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 
-public class Tank {
-    private GridPoint2 position;
-    private Direction direction;
-    private Texture texture;
-    private TextureRegion graphics;
-    private Rectangle rectangle;
+import ru.mipt.bit.platformer.util.TileMovement;
 
-    public Tank(GridPoint2 initialPosition, Direction initialDirection, String texturePath) {
-        this.position = new GridPoint2(initialPosition);
-        this.direction = initialDirection;
-        this.texture = new Texture(texturePath);
-        this.graphics = new TextureRegion(texture);
-        this.rectangle = createBoundingRectangle(graphics);
+public class Tank {
+    private TankModel model;
+    private TankView view;
+
+    public Tank(TankModel model, TankView view) {
+        this.model = model;
+        this.view = view;
     }
 
     public void move(GridPoint2 newPosition) {
-        position.set(newPosition);
+        model.move(newPosition);
     }
 
     public void rotate(Direction newDirection) {
-        direction = newDirection;
+        model.rotate(newDirection);
     }
 
-    public void render(Batch batch, TiledMapTileLayer tileLayer) {
-        drawTextureRegionUnscaled(batch, graphics, rectangle, direction.getRotation());
+    public void render(Batch batch, TiledMapTileLayer tileLayer, TileMovement tileMovement, GridPoint2 destination, float progress) {
+        if (progress >= 1f) {
+            moveRectangleAtTileCenter(tileLayer, view.getRectangle(), model.getPosition());
+        } else {
+            tileMovement.moveRectangleBetweenTileCenters(view.getRectangle(), model.getPosition(), destination, progress);
+        }
+        view.render(batch, view.getRectangle(), model.getDirection());
     }
 
-    public GridPoint2 getPosition() { return position; }
-    public Direction getDirection() { return direction; }
-    public Rectangle getRectangle() { return rectangle; }
+    public GridPoint2 getPosition() { return model.getPosition(); }
+    public Direction getDirection() { return model.getDirection(); }
+    public Rectangle getRectangle() { return view.getRectangle(); }
 
     public void dispose() {
-        texture.dispose();
+        view.dispose();
     }
 }
