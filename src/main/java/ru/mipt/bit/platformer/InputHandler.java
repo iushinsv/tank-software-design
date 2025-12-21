@@ -6,9 +6,11 @@ import java.util.Map;
 
 public class InputHandler {
     private final InputScheme inputScheme;
+    private final ToggleHealthDisplayCommand toggleHealthCommand;
 
     public InputHandler(InputScheme inputScheme) {
         this.inputScheme = inputScheme;
+        this.toggleHealthCommand = new ToggleHealthDisplayCommand();
     }
 
     public Direction processMovementInput(float currentProgress) {
@@ -17,6 +19,26 @@ public class InputHandler {
 
     public boolean processActionInput() {
         return inputScheme.processActionInput();
+    }
+
+    /**
+     * Обрабатывает специальные команды (например, отображение здоровья).
+     * Вызывается каждый кадр для проверки нажатий клавиш.
+     */
+    public void processSpecialCommands() {
+        // Проверяем нажатие клавиши L для переключения отображения здоровья
+        if (Gdx.input.isKeyJustPressed(Keys.L) || Gdx.input.isKeyJustPressed(Keys.L & 0xFF)) {
+            System.out.println("L key pressed! Toggling health bars from " + toggleHealthCommand.isHealthBarsVisible());
+            toggleHealthCommand.execute(null, null, null); // Команда не зависит от параметров
+            System.out.println("Health bars now: " + toggleHealthCommand.isHealthBarsVisible());
+        }
+    }
+
+    /**
+     * Получить команду переключения отображения здоровья.
+     */
+    public ToggleHealthDisplayCommand getToggleHealthCommand() {
+        return toggleHealthCommand;
     }
 }
 
