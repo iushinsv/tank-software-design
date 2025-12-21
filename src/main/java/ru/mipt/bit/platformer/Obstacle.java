@@ -7,7 +7,7 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 
 import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 
-public class Obstacle implements MovableObject, Renderable {
+public class Obstacle implements GameObject, MovableObject {
     private ObstacleModel model;
     private ObstacleView view;
 
@@ -19,6 +19,16 @@ public class Obstacle implements MovableObject, Renderable {
     public void render(Batch batch, TiledMapTileLayer tileLayer) {
         moveRectangleAtTileCenter(tileLayer, view.getRectangle(), model.getPosition());
         view.render(batch, view.getRectangle());
+    }
+
+    @Override
+    public void update(float deltaTime) {
+        // Препятствия не обновляются
+    }
+
+    @Override
+    public boolean shouldBeRemoved() {
+        return false; // Препятствия не удаляются
     }
 
     public GridPoint2 getPosition() { return model.getPosition(); }

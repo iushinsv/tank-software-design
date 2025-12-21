@@ -17,7 +17,7 @@ public class InputHandler {
         return inputScheme.processMovementInput(currentProgress);
     }
 
-    public boolean processActionInput() {
+    public Command processActionInput() {
         return inputScheme.processActionInput();
     }
 

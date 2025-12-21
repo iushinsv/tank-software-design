@@ -17,4 +17,9 @@ public class GameConfig {
 
     // Level configuration
     public static final String LEVEL_FILE_PATH = "level.txt";
+
+    // Bullet configuration
+    public static final String BULLET_TEXTURE_PATH = "images/tank_blue.png"; // TODO: заменить на подходящую текстуру пули
+    public static final int BULLET_DAMAGE = 25;
+    public static final int BULLET_SIZE = 32;
 }

@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 import java.util.ArrayList;  
 
 
-public class GameDesktopLauncher implements ApplicationListener {
+public class GameDesktopLauncher implements ApplicationListener, GameLevel.LevelListener {
 
     // private static final float MOVEMENT_SPEED = 0.4f;
     // MOVEMENT_SPEED теперь берется из GameConfig.MOVEMENT_SPEED
@@ -49,10 +49,13 @@ public class GameDesktopLauncher implements ApplicationListener {
 
     private InputHandler inputHandler;
     private List<Renderable> renderables;
-    private LevelGenerator levelGenerator;  // <-- ДОБАВИТЬ ЭТУ СТРОКУ
-    
+    private LevelGenerator levelGenerator;
+
     private Tank playerTank;
     private List<AITank> aiTanks;
+
+    // Новый уровень с паттерном Наблюдатель
+    private BasicGameLevel gameLevel;
 
 
    @Override
@@ -68,75 +71,92 @@ public class GameDesktopLauncher implements ApplicationListener {
 
         // Выбираем тип генератора (пока hardcoded - можно сделать через аргументы командной строки позже)
         levelGenerator = new RandomLevelGenerator();
-        
+
         // Генерируем уровень
         LevelGenerator.LevelData levelData = levelGenerator.generate();
-        
+
+        // Инициализируем renderables
+        renderables = new ArrayList<>();
+
+        // Создаем уровень
+        gameLevel = new BasicGameLevel();
+        gameLevel.addListener(this); // Подписываемся на изменения уровня
+
         // Создаем танк игрока
         TankModel playerModel = new TankModel(levelData.playerTankPosition, GameConfig.TANK_INITIAL_DIRECTION);
         TankView playerView = new TankView(GameConfig.TANK_TEXTURE_PATH);
         playerTank = new Tank(playerModel, playerView);
-        
+        gameLevel.addObject(playerTank);
+
         // Сохраняем AI танки
         aiTanks = levelData.aiTanks;
+        for (AITank aiTank : aiTanks) {
+            aiTank.setLevel(gameLevel);
+            gameLevel.addObject(aiTank);
+        }
 
         gameField = new GameField(groundLayer, tileMovement);
         playerDestinationCoordinates = new GridPoint2(levelData.playerTankPosition);
 
-        // Создаем список рендеринга: игрок + AI танки + препятствия
-        renderables = new ArrayList<>();
-        renderables.add(playerTank);
-        renderables.addAll(aiTanks);
-        renderables.addAll(levelData.obstacles);
+        // Добавляем препятствия в уровень
+        for (Obstacle obstacle : levelData.obstacles) {
+            gameLevel.addObject(obstacle);
+        }
+
+        // Инициализируем renderables из уровня
+        renderables = new ArrayList<>(gameLevel.getObjects().stream()
+            .filter(obj -> obj instanceof Renderable)
+            .map(obj -> (Renderable) obj)
+            .toList());
     }
 
 
 
     @Override
     public void render() {
-        // clear the screen
-        Gdx.gl.glClearColor(0f, 0f, 0.2f, 1f);
-        Gdx.gl.glClear(GL_COLOR_BUFFER_BIT);
-
         // get time passed since the last render
         float deltaTime = Gdx.graphics.getDeltaTime();
 
-        // Обрабатываем специальные команды (клавиша L для здоровья)
+        // Шаг 1: Создание команд
+        List<Command> commands = new ArrayList<>();
+
+        // Команда движения игрока
+        Direction movementDirection = inputHandler.processMovementInput(playerMovementProgress);
+        if (movementDirection != null) {
+            Command movementCommand = createMovementCommand(movementDirection);
+            commands.add(movementCommand);
+        }
+
+        // Команда действия игрока (стрельба)
+        Command actionCommand = inputHandler.processActionInput();
+        if (actionCommand != null) {
+            // Передаем уровень для стрельбы
+            if (actionCommand instanceof ShootCommand) {
+                ((ShootCommand) actionCommand).setLevel(gameLevel);
+            }
+            commands.add(actionCommand);
+        }
+
+        // Специальные команды
         inputHandler.processSpecialCommands();
 
-        // Обновляем AI танки
-        // Получаем все препятствия из renderables
-        List<MovableObject> allObstacles = renderables.stream()
-            .filter(r -> r instanceof Obstacle)
-            .map(r -> (Obstacle) r)
-            .collect(Collectors.toList());
-        
-        for (AITank aiTank : aiTanks) {
-            aiTank.update(deltaTime, gameField, allObstacles, aiTanks);
+        // Шаг 2: Выполнение команд
+        for (Command command : commands) {
+            command.execute(playerTank, gameField, getAllObstacles());
         }
 
-        // Управление игроком
-        Direction newDirection = inputHandler.processMovementInput(playerMovementProgress);
-        // Получаем все препятствия + AI танки для проверки коллизий
-        List<MovableObject> obstaclesForPlayer = new ArrayList<>(allObstacles);
+        // Шаг 3: Обновление уровня (tick всех объектов)
+        gameLevel.update(deltaTime);
+        gameLevel.checkCollisions();
 
-        for (AITank aiTank : aiTanks) {
-            obstaclesForPlayer.add(aiTank);
-        }
-        
-        if (newDirection != null && gameField.canMove(playerTank.getPosition(), newDirection, obstaclesForPlayer)) {
-            playerTank.rotate(newDirection);
-            playerDestinationCoordinates.set(newDirection.applyTo(playerTank.getPosition()));
-            playerMovementProgress = 0f;
-        }
+        // Шаг 4: Отрисовка
+        renderGame(deltaTime);
+    }
 
-        // playerMovementProgress = continueProgress(playerMovementProgress, deltaTime, MOVEMENT_SPEED);
-        playerMovementProgress = continueProgress(playerMovementProgress, deltaTime, GameConfig.MOVEMENT_SPEED);
-
-        if (isEqual(playerMovementProgress, 1f)) {
-            // record that the player has reached his/her destination
-            playerTank.move(playerDestinationCoordinates);
-        }
+    private void renderGame(float deltaTime) {
+        // clear the screen
+        Gdx.gl.glClearColor(0f, 0f, 0.2f, 1f);
+        Gdx.gl.glClear(GL_COLOR_BUFFER_BIT);
 
         // render each tile of the level
         levelRenderer.render();
@@ -146,41 +166,55 @@ public class GameDesktopLauncher implements ApplicationListener {
 
         // Проверяем, нужно ли отображать полоски здоровья
         boolean showHealthBars = inputHandler.getToggleHealthCommand().isHealthBarsVisible();
-        if (showHealthBars) {
-            System.out.println("Health bars should be visible");
-        }
 
         for (Renderable renderable : renderables) {
             if (renderable instanceof Tank tank && tank == playerTank) {
                 // Игрок рендерится с анимацией
-                Renderable playerToRender = ((AnimatedRenderable) tank);
                 if (showHealthBars && tank instanceof HasHealth) {
-                    playerToRender = new HealthBarDecorator(playerToRender, (HasHealth) tank);
+                    // Рендерим здоровье отдельно
+                    tank.renderAnimated(batch, getSingleLayer(level), tileMovement, playerDestinationCoordinates, playerMovementProgress);
+                    new HealthBarDecorator(tank, (HasHealth) tank).render(batch, getSingleLayer(level));
+                } else {
+                    tank.renderAnimated(batch, getSingleLayer(level), tileMovement, playerDestinationCoordinates, playerMovementProgress);
                 }
-                ((AnimatedRenderable) playerToRender).renderAnimated(batch, getSingleLayer(level), tileMovement, playerDestinationCoordinates, playerMovementProgress);
             } else if (renderable instanceof AITank aiTank) {
                 // AI танки рендерится с анимацией движения
-                Renderable aiToRender = aiTank;
-                if (showHealthBars && aiTank instanceof HasHealth) {
-                    aiToRender = new HealthBarDecorator(aiToRender, (HasHealth) aiTank);
-                }
-
                 if (aiTank.isMoving() && aiTank.getDestination() != null) {
                     // Создаем временный GridPoint2 для анимации
-                    ((AnimatedRenderable) aiToRender).renderAnimated(batch, getSingleLayer(level), tileMovement,
+                    aiTank.renderAnimated(batch, getSingleLayer(level), tileMovement,
                         new GridPoint2(aiTank.getDestination()), 1f - aiTank.getMovementProgress());
                 } else {
                     // AI танк стоит на месте
-                    aiToRender.render(batch, getSingleLayer(level));
+                    aiTank.render(batch, getSingleLayer(level));
+                }
+
+                if (showHealthBars && aiTank instanceof HasHealth) {
+                    new HealthBarDecorator(aiTank, (HasHealth) aiTank).render(batch, getSingleLayer(level));
                 }
             } else {
-                // Препятствия рендерится обычным способом
+                // Остальные объекты рендерится обычным способом
                 renderable.render(batch, getSingleLayer(level));
             }
         }
 
         // submit all drawing requests
         batch.end();
+    }
+
+    private List<MovableObject> getAllObstacles() {
+        return renderables.stream()
+            .filter(r -> r instanceof MovableObject)
+            .map(r -> (MovableObject) r)
+            .collect(Collectors.toList());
+    }
+
+    private Command createMovementCommand(Direction direction) {
+        return switch (direction) {
+            case UP -> new MoveUpCommand();
+            case DOWN -> new MoveDownCommand();
+            case LEFT -> new MoveLeftCommand();
+            case RIGHT -> new MoveRightCommand();
+        };
     }
 
 
@@ -219,6 +253,25 @@ public class GameDesktopLauncher implements ApplicationListener {
 
 
 
+
+    // LevelListener methods
+    @Override
+    public void onObjectAdded(GameObject object) {
+        if (object instanceof Renderable) {
+            renderables.add((Renderable) object);
+        }
+    }
+
+    @Override
+    public void onObjectRemoved(GameObject object) {
+        if (object instanceof Renderable) {
+            renderables.remove((Renderable) object);
+        }
+        // Также убираем из списков AI танков если нужно
+        if (object instanceof AITank) {
+            aiTanks.remove((AITank) object);
+        }
+    }
 
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
