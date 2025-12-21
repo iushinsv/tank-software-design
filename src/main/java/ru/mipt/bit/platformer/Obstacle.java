@@ -7,7 +7,7 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 
 import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 
-public class Obstacle {
+public class Obstacle implements MovableObject, Renderable {
     private ObstacleModel model;
     private ObstacleView view;
 

@@ -10,7 +10,7 @@ import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 
 import ru.mipt.bit.platformer.util.TileMovement;
 
-public class Tank {
+public class Tank implements AnimatedRenderable {
     private TankModel model;
     private TankView view;
 
@@ -27,7 +27,14 @@ public class Tank {
         model.rotate(newDirection);
     }
 
-    public void render(Batch batch, TiledMapTileLayer tileLayer, TileMovement tileMovement, GridPoint2 destination, float progress) {
+    @Override
+    public void render(Batch batch, TiledMapTileLayer tileLayer) {
+        moveRectangleAtTileCenter(tileLayer, view.getRectangle(), model.getPosition());
+        view.render(batch, view.getRectangle(), model.getDirection());
+    }
+
+    @Override
+    public void renderAnimated(Batch batch, TiledMapTileLayer tileLayer, TileMovement tileMovement, GridPoint2 destination, float progress) {
         if (progress >= 1f) {
             moveRectangleAtTileCenter(tileLayer, view.getRectangle(), model.getPosition());
         } else {
@@ -35,6 +42,7 @@ public class Tank {
         }
         view.render(batch, view.getRectangle(), model.getDirection());
     }
+    
 
     public GridPoint2 getPosition() { return model.getPosition(); }
     public Direction getDirection() { return model.getDirection(); }

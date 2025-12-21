@@ -17,7 +17,7 @@ public class GameFieldTest {
         GameField field = new GameField(layer, movement);
 
         GridPoint2 from = new GridPoint2(1, 1);
-        List<Obstacle> obstacles = List.of();
+        List<MovableObject> obstacles = List.of();
 
         assertTrue(field.canMove(from, Direction.UP, obstacles));
         assertTrue(field.canMove(from, Direction.RIGHT, obstacles));
@@ -34,6 +34,7 @@ public class GameFieldTest {
 
         GridPoint2 from = new GridPoint2(1, 1);
         Obstacle obstacle = new Obstacle(null, null); // Mock, но нужно position
+        List<MovableObject> obstacles = List.of(obstacle);
         // Проблема: Obstacle зависит от графики. Для теста создать отдельный конструктор или mock.
 
         // Пропустим сложный тест или создадим простую версию canMove без Obstacle.
