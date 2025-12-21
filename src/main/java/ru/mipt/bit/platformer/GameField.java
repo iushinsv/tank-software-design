@@ -16,12 +16,12 @@ public class GameField {
         this.tileMovement = tileMovement;
     }
 
-    public boolean canMove(GridPoint2 from, Direction direction, List<Obstacle> obstacles) {
+    public boolean canMove(GridPoint2 from, Direction direction, List<? extends MovableObject> obstacles) {
         GridPoint2 to = direction.applyTo(from);
         if (to.x < 0 || to.x >= tileLayer.getWidth() || to.y < 0 || to.y >= tileLayer.getHeight()) {
             return false;
         }
-        for (Obstacle obstacle : obstacles) {
+        for (MovableObject obstacle : obstacles) {
             if (obstacle.getPosition().equals(to)) {
                 return false;
             }
@@ -29,6 +29,7 @@ public class GameField {
         
         return true;
     }
+
 
     public void moveRectangleAtTileCenter(Rectangle rectangle, GridPoint2 tileCoordinates) {
         ru.mipt.bit.platformer.util.GdxGameUtils.moveRectangleAtTileCenter(tileLayer, rectangle, tileCoordinates);
