@@ -101,6 +101,9 @@ public class GameDesktopLauncher implements ApplicationListener {
         // get time passed since the last render
         float deltaTime = Gdx.graphics.getDeltaTime();
 
+        // Обрабатываем специальные команды (клавиша L для здоровья)
+        inputHandler.processSpecialCommands();
+
         // Обновляем AI танки
         // Получаем все препятствия из renderables
         List<MovableObject> allObstacles = renderables.stream()
@@ -141,19 +144,34 @@ public class GameDesktopLauncher implements ApplicationListener {
         // start recording all drawing commands
         batch.begin();
 
+        // Проверяем, нужно ли отображать полоски здоровья
+        boolean showHealthBars = inputHandler.getToggleHealthCommand().isHealthBarsVisible();
+        if (showHealthBars) {
+            System.out.println("Health bars should be visible");
+        }
+
         for (Renderable renderable : renderables) {
             if (renderable instanceof Tank tank && tank == playerTank) {
                 // Игрок рендерится с анимацией
-                ((AnimatedRenderable) tank).renderAnimated(batch, getSingleLayer(level), tileMovement, playerDestinationCoordinates, playerMovementProgress);
+                Renderable playerToRender = ((AnimatedRenderable) tank);
+                if (showHealthBars && tank instanceof HasHealth) {
+                    playerToRender = new HealthBarDecorator(playerToRender, (HasHealth) tank);
+                }
+                ((AnimatedRenderable) playerToRender).renderAnimated(batch, getSingleLayer(level), tileMovement, playerDestinationCoordinates, playerMovementProgress);
             } else if (renderable instanceof AITank aiTank) {
                 // AI танки рендерится с анимацией движения
+                Renderable aiToRender = aiTank;
+                if (showHealthBars && aiTank instanceof HasHealth) {
+                    aiToRender = new HealthBarDecorator(aiToRender, (HasHealth) aiTank);
+                }
+
                 if (aiTank.isMoving() && aiTank.getDestination() != null) {
                     // Создаем временный GridPoint2 для анимации
-                    ((AnimatedRenderable) aiTank).renderAnimated(batch, getSingleLayer(level), tileMovement,
+                    ((AnimatedRenderable) aiToRender).renderAnimated(batch, getSingleLayer(level), tileMovement,
                         new GridPoint2(aiTank.getDestination()), 1f - aiTank.getMovementProgress());
                 } else {
                     // AI танк стоит на месте
-                    aiTank.render(batch, getSingleLayer(level));
+                    aiToRender.render(batch, getSingleLayer(level));
                 }
             } else {
                 // Препятствия рендерится обычным способом

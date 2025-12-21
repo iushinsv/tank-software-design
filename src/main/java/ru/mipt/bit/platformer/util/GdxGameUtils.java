@@ -86,7 +86,7 @@ public final class GdxGameUtils {
         return clamp(previousProgress + deltaTime / speed, 0f, 1f);
     }
 
-    private static Vector2 calculateTileCenter(TiledMapTileLayer tileLayer, GridPoint2 tileCoordinates) {
+    public static Vector2 calculateTileCenter(TiledMapTileLayer tileLayer, GridPoint2 tileCoordinates) {
         int tileWidth = tileLayer.getTileWidth();
         int tileHeight = tileLayer.getTileHeight();
         int tileBottomLeftCornerX = tileCoordinates.x * tileWidth;
