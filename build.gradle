@@ -25,5 +25,9 @@ dependencies {
     implementation deps.gdx.backend_lwjgl3
     implementation deps.gdx.platform_desktop
 
+    // Spring Framework dependencies
+    implementation 'org.springframework:spring-context:5.3.23'
+    implementation 'org.springframework:spring-core:5.3.23'
+
     testImplementation 'junit:junit:4.13.2'
 }
