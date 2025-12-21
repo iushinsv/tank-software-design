@@ -25,6 +25,9 @@ import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 import com.badlogic.gdx.Input.Keys;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;  
+
+import java.util.ArrayList;  
 
 
 public class GameDesktopLauncher implements ApplicationListener {
@@ -43,8 +46,11 @@ public class GameDesktopLauncher implements ApplicationListener {
     private GameField gameField;
     private GridPoint2 playerDestinationCoordinates;
     private float playerMovementProgress = 1f;
+
     private InputHandler inputHandler;
     private List<Renderable> renderables;
+    private LevelGenerator levelGenerator;  // <-- ДОБАВИТЬ ЭТУ СТРОКУ
+
 
     @Override
     public void create() {
@@ -61,23 +67,43 @@ public class GameDesktopLauncher implements ApplicationListener {
 
         // TankModel tankModel = new TankModel(new GridPoint2(1, 1), Direction.RIGHT);
         // TankView tankView = new TankView("images/tank_blue.png");
-        TankModel tankModel = new TankModel(GameConfig.TANK_INITIAL_POSITION, GameConfig.TANK_INITIAL_DIRECTION);
+        // TankModel tankModel = new TankModel(GameConfig.TANK_INITIAL_POSITION, GameConfig.TANK_INITIAL_DIRECTION);
+        // TankView tankView = new TankView(GameConfig.TANK_TEXTURE_PATH);
+        // tank = new Tank(tankModel, tankView);
+
+        // // ObstacleModel obstacleModel = new ObstacleModel(new GridPoint2(1, 3));
+        // // ObstacleView obstacleView = new ObstacleView("images/greenTree.png");
+        // ObstacleModel obstacleModel = new ObstacleModel(GameConfig.OBSTACLE_INITIAL_POSITION);
+        // ObstacleView obstacleView = new ObstacleView(GameConfig.OBSTACLE_TEXTURE_PATH);
+        // obstacle = new Obstacle(obstacleModel, obstacleView);
+
+        // gameField = new GameField(groundLayer, tileMovement);
+        // // playerDestinationCoordinates = new GridPoint2(1, 1);
+        // playerDestinationCoordinates = new GridPoint2(GameConfig.TANK_INITIAL_POSITION);
+
+        // // Create renderables list after objects are initialized
+        // // List<Renderable> renderables = List.of(tank, obstacle);
+        // renderables = List.of(tank, obstacle);
+                // Выбираем тип генератора (пока hardcoded - можно сделать через аргументы командной строки позже)
+        
+        levelGenerator = new RandomLevelGenerator();  // Или new FileLevelGenerator(GameConfig.LEVEL_FILE_PATH);
+        
+        // Генерируем уровень
+        LevelGenerator.LevelData levelData = levelGenerator.generate();
+        
+        // Создаем танк с позицией из генератора
+        TankModel tankModel = new TankModel(levelData.tankPosition, GameConfig.TANK_INITIAL_DIRECTION);
         TankView tankView = new TankView(GameConfig.TANK_TEXTURE_PATH);
         tank = new Tank(tankModel, tankView);
 
-        // ObstacleModel obstacleModel = new ObstacleModel(new GridPoint2(1, 3));
-        // ObstacleView obstacleView = new ObstacleView("images/greenTree.png");
-        ObstacleModel obstacleModel = new ObstacleModel(GameConfig.OBSTACLE_INITIAL_POSITION);
-        ObstacleView obstacleView = new ObstacleView(GameConfig.OBSTACLE_TEXTURE_PATH);
-        obstacle = new Obstacle(obstacleModel, obstacleView);
-
         gameField = new GameField(groundLayer, tileMovement);
-        // playerDestinationCoordinates = new GridPoint2(1, 1);
-        playerDestinationCoordinates = new GridPoint2(GameConfig.TANK_INITIAL_POSITION);
+        playerDestinationCoordinates = new GridPoint2(levelData.tankPosition);
 
-        // Create renderables list after objects are initialized
-        // List<Renderable> renderables = List.of(tank, obstacle);
-        renderables = List.of(tank, obstacle);
+        // Создаем список рендеринга: танк + все препятствия
+        renderables = new ArrayList<>();
+        renderables.add(tank);
+        renderables.addAll(levelData.obstacles);
+
     }
 
 
@@ -91,7 +117,12 @@ public class GameDesktopLauncher implements ApplicationListener {
         float deltaTime = Gdx.graphics.getDeltaTime();
 
         Direction newDirection = inputHandler.processMovementInput(playerMovementProgress);
-        if (newDirection != null && gameField.canMove(tank.getPosition(), newDirection, List.<MovableObject>of(obstacle))) {
+        // Получаем все препятствия кроме танка из renderables
+        List<MovableObject> obstacles = renderables.stream()
+            .filter(r -> r instanceof Obstacle)
+            .map(r -> (Obstacle) r)
+            .collect(java.util.stream.Collectors.toList());
+        if (newDirection != null && gameField.canMove(tank.getPosition(), newDirection, obstacles)) {
             tank.rotate(newDirection);
             playerDestinationCoordinates.set(newDirection.applyTo(tank.getPosition()));
             playerMovementProgress = 0f;
@@ -146,10 +177,16 @@ public class GameDesktopLauncher implements ApplicationListener {
     @Override
     public void dispose() {
         tank.dispose();
-        obstacle.dispose();
+        // Dispose всех препятствий
+        for (Renderable renderable : renderables) {
+            if (renderable instanceof Obstacle obstacle) {
+                obstacle.dispose();
+            }
+        }
         level.dispose();
         batch.dispose();
     }
+
 
 
     public static void main(String[] args) {
