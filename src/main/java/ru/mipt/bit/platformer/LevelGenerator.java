@@ -16,15 +16,18 @@ public interface LevelGenerator {
     LevelData generate();
     
     /**
-     * Данные уровня: препятствия и позиция танка
+     * Данные уровня: препятствия, AI танки и позиция игрока
      */
     class LevelData {
         public final List<Obstacle> obstacles;
-        public final GridPoint2 tankPosition;
+        public final List<AITank> aiTanks;
+        public final GridPoint2 playerTankPosition;
         
-        public LevelData(List<Obstacle> obstacles, GridPoint2 tankPosition) {
+        public LevelData(List<Obstacle> obstacles, List<AITank> aiTanks, GridPoint2 playerTankPosition) {
             this.obstacles = obstacles;
-            this.tankPosition = tankPosition;
+            this.aiTanks = aiTanks;
+            this.playerTankPosition = playerTankPosition;
         }
     }
+
 }

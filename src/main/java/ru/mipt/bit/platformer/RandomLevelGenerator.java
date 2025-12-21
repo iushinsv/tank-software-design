@@ -23,6 +23,7 @@ public class RandomLevelGenerator implements LevelGenerator {
     public LevelData generate() {
         Set<GridPoint2> occupiedPositions = new HashSet<>();
         List<Obstacle> obstacles = new ArrayList<>();
+        List<AITank> aiTanks = new ArrayList<>();
         
         // Генерируем случайное количество препятствий
         int obstacleCount = random.nextInt(MAX_OBSTACLES - MIN_OBSTACLES + 1) + MIN_OBSTACLES;
@@ -38,12 +39,24 @@ public class RandomLevelGenerator implements LevelGenerator {
             obstacles.add(obstacle);
         }
         
-        // Генерируем позицию танка (не на препятствии)
-        GridPoint2 tankPosition = generateUniquePosition(occupiedPositions);
+        // Генерируем случайное количество AI танков (1-3)
+        int aiTankCount = random.nextInt(3) + 1;
+        for (int i = 0; i < aiTankCount; i++) {
+            GridPoint2 position = generateUniquePosition(occupiedPositions);
+            occupiedPositions.add(position);
+            
+            TankModel tankModel = new TankModel(position, Direction.values()[random.nextInt(Direction.values().length)]);
+            TankView tankView = new TankView(GameConfig.TANK_TEXTURE_PATH);
+            AITank aiTank = new AITank(tankModel, tankView);
+            aiTanks.add(aiTank);
+        }
         
-        return new LevelData(obstacles, tankPosition);
+        // Генерируем позицию танка игрока
+        GridPoint2 playerPosition = generateUniquePosition(occupiedPositions);
+        
+        return new LevelData(obstacles, aiTanks, playerPosition);
     }
-    
+
     /**
      * Генерирует уникальную позицию, не занятую другими объектами.
      */
