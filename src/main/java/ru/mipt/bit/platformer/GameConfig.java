@@ -14,4 +14,7 @@ public class GameConfig {
 
     // Movement configuration
     public static final float MOVEMENT_SPEED = 0.4f;
+
+    // Level configuration
+    public static final String LEVEL_FILE_PATH = "level.txt";
 }
