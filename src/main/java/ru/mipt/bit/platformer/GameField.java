@@ -18,9 +18,13 @@ public class GameField {
 
     public boolean canMove(GridPoint2 from, Direction direction, List<? extends MovableObject> obstacles) {
         GridPoint2 to = direction.applyTo(from);
+        
+        // Проверяем границы уровня
         if (to.x < 0 || to.x >= tileLayer.getWidth() || to.y < 0 || to.y >= tileLayer.getHeight()) {
             return false;
         }
+        
+        // Проверяем препятствия
         for (MovableObject obstacle : obstacles) {
             if (obstacle.getPosition().equals(to)) {
                 return false;
@@ -29,6 +33,7 @@ public class GameField {
         
         return true;
     }
+
 
 
     public void moveRectangleAtTileCenter(Rectangle rectangle, GridPoint2 tileCoordinates) {

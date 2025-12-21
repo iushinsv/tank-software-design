@@ -36,7 +36,7 @@ public class FileLevelGenerator implements LevelGenerator {
         int width = height > 0 ? lines[0].length() : 0;
         
         List<Obstacle> obstacles = new ArrayList<>();
-        GridPoint2 tankPosition = null;
+        GridPoint2 playerTankPosition = null;
         
         // Парсим каждую строку
         for (int y = 0; y < height; y++) {
@@ -59,10 +59,10 @@ public class FileLevelGenerator implements LevelGenerator {
                         break;
                     case 'X':
                         // Проверяем, что позиция танка еще не установлена
-                        if (tankPosition != null) {
+                        if (playerTankPosition != null) {
                             throw new IllegalArgumentException("Multiple tank positions found in level file");
                         }
-                        tankPosition = position;
+                        playerTankPosition = position;
                         break;
                     case '_':
                         // Пустая клетка, ничего не делаем
@@ -73,10 +73,12 @@ public class FileLevelGenerator implements LevelGenerator {
             }
         }
         
-        if (tankPosition == null) {
+        if (playerTankPosition == null) {
             throw new IllegalArgumentException("Tank position (X) not found in level file");
         }
         
-        return new LevelData(obstacles, tankPosition);
+        List<AITank> aiTanks = new ArrayList<>(); // Пока пустой список, так как в файле AI танки не определены
+        return new LevelData(obstacles, aiTanks, playerTankPosition);
+
     }
 }
