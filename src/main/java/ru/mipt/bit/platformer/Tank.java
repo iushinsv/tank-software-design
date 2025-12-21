@@ -10,7 +10,7 @@ import static ru.mipt.bit.platformer.util.GdxGameUtils.*;
 
 import ru.mipt.bit.platformer.util.TileMovement;
 
-public class Tank implements AnimatedRenderable {
+public class Tank implements AnimatedRenderable, GameObject, HasHealth {
     private TankModel model;
     private TankView view;
 
@@ -47,6 +47,48 @@ public class Tank implements AnimatedRenderable {
     public GridPoint2 getPosition() { return model.getPosition(); }
     public Direction getDirection() { return model.getDirection(); }
     public Rectangle getRectangle() { return view.getRectangle(); }
+
+    // GameObject methods
+    @Override
+    public void update(float deltaTime) {
+        // Tank не обновляется автоматически, только по командам
+    }
+
+    @Override
+    public boolean shouldBeRemoved() {
+        return !isAlive();
+    }
+
+    // HasHealth methods (delegate to model)
+    @Override
+    public int getHealth() {
+        return model.getHealth();
+    }
+
+    @Override
+    public void setHealth(int health) {
+        model.setHealth(health);
+    }
+
+    @Override
+    public int getMaxHealth() {
+        return model.getMaxHealth();
+    }
+
+    @Override
+    public boolean isAlive() {
+        return model.isAlive();
+    }
+
+    /**
+     * Стреляет пулей в направлении танка.
+     * @param level уровень для регистрации пули
+     */
+    public void shoot(GameLevel level) {
+        GridPoint2 bulletPosition = model.getDirection().applyTo(model.getPosition());
+        Bullet bullet = new Bullet(bulletPosition, model.getDirection());
+        level.addObject(bullet);
+    }
 
     public void dispose() {
         view.dispose();

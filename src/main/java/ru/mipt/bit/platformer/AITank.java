@@ -19,7 +19,7 @@ public class AITank extends Tank implements MovableObject {
     
     public AITank(TankModel model, TankView view) {
         super(model, view);
-        
+
         // Инициализируем массив команд для всех направлений
         commands = new Command[] {
             new MoveUpCommand(),
@@ -28,6 +28,15 @@ public class AITank extends Tank implements MovableObject {
             new MoveRightCommand()
         };
     }
+
+    private GameLevel level; // Для стрельбы
+
+    /**
+     * Установить уровень для регистрации пуль.
+     */
+    public void setLevel(GameLevel level) {
+        this.level = level;
+    }
     
     /**
      * Обновить AI логику танка.
@@ -35,8 +44,9 @@ public class AITank extends Tank implements MovableObject {
      * @param gameField игровое поле
      * @param obstacles список препятствий
      * @param allTanks список всех танков для проверки коллизий
+     * @param level уровень для регистрации пуль
      */
-    public void update(float deltaTime, GameField gameField, List<MovableObject> obstacles, List<AITank> allTanks) {
+    public void update(float deltaTime, GameField gameField, List<MovableObject> obstacles, List<AITank> allTanks, GameLevel level) {
         // Если танк не движется, проверяем таймер размышлений
         if (movementProgress >= 1f) {
             thinkTimer -= deltaTime;
@@ -78,7 +88,13 @@ public class AITank extends Tank implements MovableObject {
             }
         }
 
-        // Пытаемся выполнить случайную команду с повышенной вероятностью
+        // Случайная стрельба (низкая вероятность)
+        if (Math.random() < 0.02 && level != null) { // 2% шанс стрелять
+            new ShootCommand().execute(this, gameField, allObstacles);
+            return true; // Стрельба всегда "успешна"
+        }
+
+        // Пытаемся выполнить случайную команду движения с повышенной вероятностью
         if (Math.random() < 0.1) { // 10% шанс двигаться каждый кадр = ~6 движений в секунду
             int attempts = 10; // Максимум 10 попыток найти валидное направление
             for (int i = 0; i < attempts; i++) {

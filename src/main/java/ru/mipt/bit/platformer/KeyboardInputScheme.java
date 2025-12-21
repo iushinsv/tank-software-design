@@ -27,11 +27,10 @@ public class KeyboardInputScheme implements InputScheme {
     }
 
     @Override
-    public boolean processActionInput() {
-        if (Gdx.input.isKeyPressed(Keys.SPACE)) {
-            // В будущем: tank.shoot() или что-то подобное
-            return true;
+    public Command processActionInput() {
+        if (Gdx.input.isKeyJustPressed(Keys.SPACE)) {
+            return new ShootCommand();
         }
-        return false;
+        return null;
     }
 }
