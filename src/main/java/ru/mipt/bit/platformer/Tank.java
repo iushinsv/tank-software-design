@@ -86,8 +86,11 @@ public class Tank implements AnimatedRenderable, GameObject, HasHealth {
      */
     public void shoot(GameLevel level) {
         GridPoint2 bulletPosition = model.getDirection().applyTo(model.getPosition());
+        System.out.println("Tank.shoot: Creating bullet at " + bulletPosition + " direction " + model.getDirection());
         Bullet bullet = new Bullet(bulletPosition, model.getDirection());
+        System.out.println("Tank.shoot: Adding bullet to level");
         level.addObject(bullet);
+        System.out.println("Tank.shoot: Bullet added, level now has " + level.getObjects().size() + " objects");
     }
 
     public void dispose() {

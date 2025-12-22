@@ -32,8 +32,10 @@ import java.util.stream.Collectors;
 
 import java.util.ArrayList;
 
+import ru.mipt.bit.platformer.LevelListener;
+
 @Component
-public class GameDesktopLauncher implements ApplicationListener, GameLevel.LevelListener {
+public class GameDesktopLauncher implements ApplicationListener, LevelListener {
 
     // private static final float MOVEMENT_SPEED = 0.4f;
     // MOVEMENT_SPEED теперь берется из GameConfig.MOVEMENT_SPEED
@@ -125,16 +127,23 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
         // Шаг 1: Создание команд
         List<Command> commands = new ArrayList<>();
 
-        // Команда движения игрока
-        Direction movementDirection = inputHandler.processMovementInput(playerMovementProgress);
-        if (movementDirection != null) {
-            Command movementCommand = createMovementCommand(movementDirection);
-            commands.add(movementCommand);
+        // Команда движения игрока (только если не движемся)
+        if (playerMovementProgress >= 1f) {
+            Direction movementDirection = inputHandler.processMovementInput(playerMovementProgress);
+            if (movementDirection != null) {
+                Command movementCommand = createMovementCommand(movementDirection);
+                if (movementCommand.execute(playerTank, gameField, getAllObstacles())) {
+                    // Команда выполнена успешно, начинаем движение
+                    playerDestinationCoordinates.set(movementDirection.applyTo(playerTank.getPosition()));
+                    playerMovementProgress = 0f;
+                }
+            }
         }
 
         // Команда действия игрока (стрельба)
         Command actionCommand = inputHandler.processActionInput();
         if (actionCommand != null) {
+            System.out.println("GameDesktopLauncher: Action command received: " + actionCommand.getClass().getSimpleName());
             // Передаем уровень для стрельбы
             if (actionCommand instanceof ShootCommand) {
                 ((ShootCommand) actionCommand).setLevel(gameLevel);
@@ -145,16 +154,31 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
         // Специальные команды
         inputHandler.processSpecialCommands();
 
-        // Шаг 2: Выполнение команд
+        // Шаг 2: Выполнение команд (кроме движения, которое уже обработано)
         for (Command command : commands) {
             command.execute(playerTank, gameField, getAllObstacles());
         }
 
-        // Шаг 3: Обновление уровня (tick всех объектов)
+        // Шаг 3: Обновление анимации движения игрока
+        if (playerMovementProgress < 1f) {
+            playerMovementProgress = Math.min(playerMovementProgress + deltaTime / GameConfig.MOVEMENT_SPEED, 1f);
+            if (playerMovementProgress >= 1f) {
+                // Движение завершено, устанавливаем финальную позицию
+                playerTank.move(playerDestinationCoordinates);
+            }
+        }
+
+        // Шаг 4: Обновление уровня (tick всех объектов)
         gameLevel.update(deltaTime);
+
+        // Обновляем AI танки отдельно с правильными параметрами
+        for (AITank aiTank : aiTanks) {
+            aiTank.update(deltaTime, gameField, getAllObstacles(), aiTanks, gameLevel);
+        }
+
         gameLevel.checkCollisions();
 
-        // Шаг 4: Отрисовка
+        // Шаг 5: Отрисовка
         renderGame(deltaTime);
     }
 
@@ -264,6 +288,7 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
     public void onObjectAdded(GameObject object) {
         if (object instanceof Renderable) {
             renderables.add((Renderable) object);
+            System.out.println("GameDesktopLauncher: Added renderable object, renderables now has " + renderables.size() + " objects");
         }
     }
 
@@ -282,12 +307,17 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
         // Create Spring application context
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(GameConfiguration.class);
 
-        // Get the GameDesktopLauncher bean from Spring context
-        GameDesktopLauncher launcher = context.getBean(GameDesktopLauncher.class);
+        try {
+            // Get the GameDesktopLauncher bean from Spring context
+            GameDesktopLauncher launcher = context.getBean(GameDesktopLauncher.class);
 
-        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        // level width: 10 tiles x 128px, height: 8 tiles x 128px
-        config.setWindowedMode(1280, 1024);
-        new Lwjgl3Application(launcher, config);
+            Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+            // level width: 10 tiles x 128px, height: 8 tiles x 128px
+            config.setWindowedMode(1280, 1024);
+            new Lwjgl3Application(launcher, config);
+        } finally {
+            // Close Spring context when application exits
+            context.close();
+        }
     }
 }
