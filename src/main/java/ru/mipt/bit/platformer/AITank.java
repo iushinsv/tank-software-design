@@ -89,8 +89,8 @@ public class AITank extends Tank implements MovableObject {
         }
 
         // Случайная стрельба (низкая вероятность)
-        if (Math.random() < 0.02 && level != null) { // 2% шанс стрелять
-            new ShootCommand().execute(this, gameField, allObstacles);
+        if (Math.random() < 0.10 && level != null) { // 2% шанс стрелять
+            new ShootCommand(level).execute(this, gameField, allObstacles);
             return true; // Стрельба всегда "успешна"
         }
 

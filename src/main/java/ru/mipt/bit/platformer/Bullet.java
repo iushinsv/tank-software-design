@@ -5,7 +5,7 @@ import com.badlogic.gdx.math.GridPoint2;
 /**
  * Пуля - объект, который движется в заданном направлении и наносит урон при столкновении.
  */
-public class Bullet implements GameObject, MovableObject {
+public class Bullet implements GameObject, MovableObject, Renderable {
     private final BulletModel model;
     private final BulletView view;
 

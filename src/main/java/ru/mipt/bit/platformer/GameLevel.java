@@ -33,13 +33,13 @@ public interface GameLevel {
      */
     void checkCollisions();
 
-    /**
-     * Интерфейс слушателя изменений уровня.
-     */
-    interface LevelListener {
-        void onObjectAdded(GameObject object);
-        void onObjectRemoved(GameObject object);
-    }
+    // /**
+    //  * Интерфейс слушателя изменений уровня.
+    //  */
+    // interface LevelListener {
+    //     void onObjectAdded(GameObject object);
+    //     void onObjectRemoved(GameObject object);
+    // }
 
     /**
      * Добавляет слушателя.

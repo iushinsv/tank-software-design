@@ -26,11 +26,26 @@ public class KeyboardInputScheme implements InputScheme {
         return null;
     }
 
+    // @Override
+    // public Command processActionInput() {
+    //     if (Gdx.input.isKeyJustPressed(Keys.SPACE)) {
+    //         System.out.println("KeyboardInputScheme: SPACE key detected, creating ShootCommand");
+    //         // Note: level will be set later in GameDesktopLauncher
+    //         return new ShootCommand();
+    //     }
+    //     return null;
+    // }
+
     @Override
     public Command processActionInput() {
+        // if (Gdx.input.isKeyPressed(Keys.SPACE)) {
+        //     System.out.println("KeyboardInputScheme: SPACE is pressed");
+        // }
         if (Gdx.input.isKeyJustPressed(Keys.SPACE)) {
+            System.out.println("KeyboardInputScheme: SPACE key detected, creating ShootCommand");
             return new ShootCommand();
         }
         return null;
     }
+
 }

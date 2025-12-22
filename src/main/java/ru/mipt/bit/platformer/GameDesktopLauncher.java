@@ -1,6 +1,9 @@
 package ru.mipt.bit.platformer;
 
 import com.badlogic.gdx.ApplicationListener;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.stereotype.Component;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
@@ -27,75 +30,79 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;  
 
-import java.util.ArrayList;  
+import java.util.ArrayList;
 
+import ru.mipt.bit.platformer.LevelListener;
 
-public class GameDesktopLauncher implements ApplicationListener, GameLevel.LevelListener {
+@Component
+public class GameDesktopLauncher implements ApplicationListener, LevelListener {
 
     // private static final float MOVEMENT_SPEED = 0.4f;
     // MOVEMENT_SPEED теперь берется из GameConfig.MOVEMENT_SPEED
 
-    private Batch batch;
-
-    private TiledMap level;
-    private MapRenderer levelRenderer;
-    private TileMovement tileMovement;
-
-    private Tank tank;
-    private Obstacle obstacle;
-    private GameField gameField;
-    private GridPoint2 playerDestinationCoordinates;
-    private float playerMovementProgress = 1f;
-
+    @Autowired
     private InputHandler inputHandler;
-    private List<Renderable> renderables;
+
+    @Autowired
     private LevelGenerator levelGenerator;
 
-    private Tank playerTank;
-    private List<AITank> aiTanks;
-
-    // Новый уровень с паттерном Наблюдатель
+    @Autowired
     private BasicGameLevel gameLevel;
+
+    @Autowired
+    private GameField gameField;
+
+    private Batch batch;
+    private TiledMap level;
+    private MapRenderer levelRenderer;
+    private TiledMapTileLayer groundLayer;
+    private TileMovement tileMovement;
+    private GridPoint2 playerDestinationCoordinates;
+    private float playerMovementProgress = 1f;
+    private List<Renderable> renderables;
+    private List<AITank> aiTanks;
+    private Tank playerTank;
+    private LevelGenerator.LevelData levelData;
 
 
    @Override
     public void create() {
         batch = new SpriteBatch();
-        inputHandler = new InputHandler(new KeyboardInputScheme());
 
         // load level tiles
         level = new TmxMapLoader().load("level.tmx");
         levelRenderer = createSingleLayerMapRenderer(level, batch);
-        TiledMapTileLayer groundLayer = getSingleLayer(level);
+        groundLayer = getSingleLayer(level);
         tileMovement = new TileMovement(groundLayer, Interpolation.smooth);
 
-        // Выбираем тип генератора (пока hardcoded - можно сделать через аргументы командной строки позже)
-        levelGenerator = new RandomLevelGenerator();
+        // Initialize the Spring beans that depend on LibGDX
+        gameField = new GameField(groundLayer, tileMovement);
 
-        // Генерируем уровень
-        LevelGenerator.LevelData levelData = levelGenerator.generate();
+        // Generate level data after LibGDX is initialized
+        levelData = levelGenerator.generate();
 
-        // Инициализируем renderables
-        renderables = new ArrayList<>();
-
-        // Создаем уровень
-        gameLevel = new BasicGameLevel();
-        gameLevel.addListener(this); // Подписываемся на изменения уровня
-
-        // Создаем танк игрока
+        // Create player tank after LibGDX is initialized
         TankModel playerModel = new TankModel(levelData.playerTankPosition, GameConfig.TANK_INITIAL_DIRECTION);
         TankView playerView = new TankView(GameConfig.TANK_TEXTURE_PATH);
         playerTank = new Tank(playerModel, playerView);
+
+        // Инициализируем renderables
+        renderables = new ArrayList<>();
+        aiTanks = new ArrayList<>();
+
+        // Подписываемся на изменения уровня
+        gameLevel.addListener(this);
+
+        // Добавляем игрока в уровень
         gameLevel.addObject(playerTank);
 
-        // Сохраняем AI танки
-        aiTanks = levelData.aiTanks;
+        // Сохраняем AI танки и добавляем их в уровень
+        aiTanks.addAll(levelData.aiTanks);
         for (AITank aiTank : aiTanks) {
             aiTank.setLevel(gameLevel);
             gameLevel.addObject(aiTank);
         }
 
-        gameField = new GameField(groundLayer, tileMovement);
         playerDestinationCoordinates = new GridPoint2(levelData.playerTankPosition);
 
         // Добавляем препятствия в уровень
@@ -120,16 +127,23 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
         // Шаг 1: Создание команд
         List<Command> commands = new ArrayList<>();
 
-        // Команда движения игрока
-        Direction movementDirection = inputHandler.processMovementInput(playerMovementProgress);
-        if (movementDirection != null) {
-            Command movementCommand = createMovementCommand(movementDirection);
-            commands.add(movementCommand);
+        // Команда движения игрока (только если не движемся)
+        if (playerMovementProgress >= 1f) {
+            Direction movementDirection = inputHandler.processMovementInput(playerMovementProgress);
+            if (movementDirection != null) {
+                Command movementCommand = createMovementCommand(movementDirection);
+                if (movementCommand.execute(playerTank, gameField, getAllObstacles())) {
+                    // Команда выполнена успешно, начинаем движение
+                    playerDestinationCoordinates.set(movementDirection.applyTo(playerTank.getPosition()));
+                    playerMovementProgress = 0f;
+                }
+            }
         }
 
         // Команда действия игрока (стрельба)
         Command actionCommand = inputHandler.processActionInput();
         if (actionCommand != null) {
+            System.out.println("GameDesktopLauncher: Action command received: " + actionCommand.getClass().getSimpleName());
             // Передаем уровень для стрельбы
             if (actionCommand instanceof ShootCommand) {
                 ((ShootCommand) actionCommand).setLevel(gameLevel);
@@ -140,16 +154,31 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
         // Специальные команды
         inputHandler.processSpecialCommands();
 
-        // Шаг 2: Выполнение команд
+        // Шаг 2: Выполнение команд (кроме движения, которое уже обработано)
         for (Command command : commands) {
             command.execute(playerTank, gameField, getAllObstacles());
         }
 
-        // Шаг 3: Обновление уровня (tick всех объектов)
+        // Шаг 3: Обновление анимации движения игрока
+        if (playerMovementProgress < 1f) {
+            playerMovementProgress = Math.min(playerMovementProgress + deltaTime / GameConfig.MOVEMENT_SPEED, 1f);
+            if (playerMovementProgress >= 1f) {
+                // Движение завершено, устанавливаем финальную позицию
+                playerTank.move(playerDestinationCoordinates);
+            }
+        }
+
+        // Шаг 4: Обновление уровня (tick всех объектов)
         gameLevel.update(deltaTime);
+
+        // Обновляем AI танки отдельно с правильными параметрами
+        for (AITank aiTank : aiTanks) {
+            aiTank.update(deltaTime, gameField, getAllObstacles(), aiTanks, gameLevel);
+        }
+
         gameLevel.checkCollisions();
 
-        // Шаг 4: Отрисовка
+        // Шаг 5: Отрисовка
         renderGame(deltaTime);
     }
 
@@ -259,6 +288,7 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
     public void onObjectAdded(GameObject object) {
         if (object instanceof Renderable) {
             renderables.add((Renderable) object);
+            System.out.println("GameDesktopLauncher: Added renderable object, renderables now has " + renderables.size() + " objects");
         }
     }
 
@@ -274,9 +304,20 @@ public class GameDesktopLauncher implements ApplicationListener, GameLevel.Level
     }
 
     public static void main(String[] args) {
-        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        // level width: 10 tiles x 128px, height: 8 tiles x 128px
-        config.setWindowedMode(1280, 1024);
-        new Lwjgl3Application(new GameDesktopLauncher(), config);
+        // Create Spring application context
+        AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(GameConfiguration.class);
+
+        try {
+            // Get the GameDesktopLauncher bean from Spring context
+            GameDesktopLauncher launcher = context.getBean(GameDesktopLauncher.class);
+
+            Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+            // level width: 10 tiles x 128px, height: 8 tiles x 128px
+            config.setWindowedMode(1280, 1024);
+            new Lwjgl3Application(launcher, config);
+        } finally {
+            // Close Spring context when application exits
+            context.close();
+        }
     }
 }
